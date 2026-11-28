@@ -1,18 +1,24 @@
 // Gobble Rush — The Great Thanksgiving Escape (Node 22, standard library only).
 // The game is this directory's game/ folder, plain static files a desktop
-// browser loads offline (game/index.html and its ES modules, no library and no
-// network request), and the program hands it in. It copies game/ and
-// screenshots/ from beside this file to /output and writes
+// browser loads offline (game/index.html and its ES modules, Three.js vendored
+// under game/vendor/, no network request), and the program hands it in. It
+// copies game/ and screenshots/ from beside this file to /output and writes
 // /output/dossier.json, the summary the judge reads, with the vendored
 // make.fun library.
 //
-// The game: Giblet the turkey outruns Farmer Bram across the farmyard, the
-// barn and the kitchen — jump, double-jump, dash and hide in haystacks; dodge
-// fences, bales, rolling pumpkins, crates, ovens, pots and swinging carving
-// knives; collect corn, pie and golden feathers; reach the woods 1500 m away
-// before the farmer's gap closes to zero. Three stages, a visible farmer AI
-// (chase / search / spotted sprint / kitchen corner), near-miss bonuses,
-// synthesized WebAudio sound, and title, HUD, caught and escaped screens.
+// The game: Giblet the turkey outruns Farmer Bram down a plank bridge over
+// green water, through the red barn and the kitchen at night — a third-person
+// view from behind the bird. Steer between three lanes (A/D), jump and glide
+// (Space, hold to glide), dash (Shift), hide in haystacks (S), and drop smoke
+// (F, 3 a run) to shake the farmer; dodge fences, bales, rolling pumpkins,
+// crates, ovens, pots and swinging carving knives; collect corn, pie and
+// golden feathers; reach the woods 1500 m away before the farmer's gap closes
+// to zero. Three modes on the title (HARVEST / FEAST / ROAST), four zones,
+// seven named legs, a pick-1-of-3 trick at each stage gate, 12 feats on the
+// debrief recorder, a visible farmer AI (chase / search / spotted sprint /
+// kitchen corner), near-miss bonuses, synthesized WebAudio sound, and title,
+// HUD, trick, caught and escaped screens — all rendered in 3D (Three.js r160)
+// with a dense HUD.
 //
 // Screenshots (screenshots/, the first by name is the cover) are real renders
 // of the game's own code, staged by game/src/shots.js and captured headless:
