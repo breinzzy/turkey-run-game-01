@@ -4,19 +4,28 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Gobble Rush — The Great Thanksgiving Escape</title>
+<script type="importmap">
+{"imports": {"three": "./vendor/three.module.min.js"}}
+</script>
 <style>
   html, body { margin: 0; padding: 0; background: #241a12; height: 100%; }
   body { display: flex; flex-direction: column; align-items: center; justify-content: center; font-family: "Trebuchet MS", "Segoe UI", system-ui, sans-serif; }
-  canvas { width: min(1280px, 100vw); height: auto; display: block; background: #f9c784; }
+  #stage { position: relative; width: min(1280px, 100vw); aspect-ratio: 16 / 9; }
+  #stage canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; }
+  #gl { background: #f9c784; }
+  #hud { outline: none; }
   #status { color: #d9b48a; font-size: 14px; padding: 8px 12px; text-align: center; }
-  /* Screenshot mode: the canvas starts at the top and the status line hides,
+  /* Screenshot mode: the stage starts at the top and the status line hides,
      so the frame is exactly the 1280x720 game. */
   body.shot { justify-content: flex-start; }
   body.shot #status { display: none; }
 </style>
 </head>
 <body>
-<canvas id="game" width="1280" height="720" role="img" aria-label="Gobble Rush: a turkey escapes the farmer across the farmyard, the barn and the kitchen"></canvas>
+<div id="stage">
+<canvas id="gl" width="1280" height="720" aria-hidden="true"></canvas>
+<canvas id="hud" width="1280" height="720" tabindex="0" role="img" aria-label="Gobble Rush: a turkey escapes the farmer across the farmyard, the barn and the kitchen"></canvas>
+</div>
 <p id="status" aria-live="polite">Gobble Rush. Press Space or click to start.</p>
 <script type="module" src="./src/main.js"></script>
 </body>
