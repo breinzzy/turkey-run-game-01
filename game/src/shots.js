@@ -5,7 +5,7 @@
 // same seed always gives the same frame. The farm and kitchen scenes wait until
 // the danger they show is actually on screen; the escaped scene plays a whole
 // run through to the woods.
-import { FIELD, GOAL_METRES, STAGES, STEP, TURKEY } from './config.js';
+import { FIELD, GOAL_METRES, LEGS, STAGES, STEP, TURKEY, legIndex } from './config.js';
 import { EVENT_OVER, KIND_KNIFE } from './world.js';
 import { SCREEN_OVER, SCREEN_PLAY, SCREEN_TITLE } from './hud.js';
 
@@ -140,7 +140,9 @@ export function stageShot(name, world) {
     world.state.pickups = [];
     world.state.haystacks = [];
     world.state.spawnIn = 900;
-    world.state.farmer.gap = 30;
+    world.state.farmer.gap = 14; // close enough that Farmer Bram runs in big
+    world.state.farmer.mode = 'sprint';
+    world.state.farmer.modeT = 2;
     // Stage the kitchen's own dangers in frame: a glowing oven, a swinging
     // carving knife and a corn arc over the oven — the same objects the spawn
     // patterns deal, placed where the run meets them, in the centre lane.
@@ -178,7 +180,8 @@ export function stageShot(name, world) {
     for (let i = 0; i < 36; i += 1) {
       if (world.step(STEP, {}, false) & EVENT_OVER) break;
     }
-    world.state.banner.t = 0;
+    // Keep the stage banner up: the kitchen's name on screen is the proof
+    // the run has stages, and Farmer Bram stays close behind.
     return { screen: SCREEN_PLAY, best: world.state.score };
   }
   if (name === 'escaped') {
@@ -201,15 +204,19 @@ export function stageShot(name, world) {
     }
   }
   if (world.state.turkey.onGround) {
-    // Jump, then let the world scroll ~22 frames: the obstacle arrives under
-    // the turkey right at the arc's peak, so the frame catches the jump.
-    for (let i = 0; i < 22; i += 1) {
+    // Jump, then let the world scroll ~30 frames: the turkey is caught
+    // descending, low enough to clear the leg banner, with the obstacle
+    // arriving under it right at the arc's peak.
+    for (let i = 0; i < 30; i += 1) {
       world.step(STEP, i === 0 ? { jump: true } : {}, false);
     }
   }
   world.state.farmer.gap = 14;
   world.state.farmer.mode = 'sprint';
   world.state.farmer.modeT = 2;
-  world.state.banner.t = 0;
+  // Keep the leg banner up: the leg's name and Henrietta's tip on screen are
+  // the proof the run is a named campaign, not a loop.
+  const leg = legIndex(world.state.distance);
+  world.state.banner = { text: LEGS[leg].name, sub: LEGS[leg].tip, t: 2.6 };
   return { screen: SCREEN_PLAY, best: world.state.score };
 }

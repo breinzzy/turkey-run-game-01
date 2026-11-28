@@ -645,6 +645,7 @@ export function createRenderer3d(glCanvas) {
   const turkey = makeTurkey();
   scene.add(turkey);
   const farmer = makeFarmer();
+  farmer.scale.setScalar(1.2); // the chase reads at a glance, even small
   scene.add(farmer);
 
   // Leg gates stand at fixed track positions: one per leg boundary plus the
@@ -910,12 +911,13 @@ export function createRenderer3d(glCanvas) {
     turkey.userData.legs[1].rotation.x = -legSwing;
 
     // --- the farmer -----------------------------------------------------------
-    // He chases from behind the camera, so he is only seen when he is close:
-    // his hat and pitchfork peek in at the frame's bottom edge.
+    // He chases from behind the camera, so he is only seen when he is close.
+    // He runs in big at the frame's bottom edge — hat, moustache, red shirt
+    // and a raised pitchfork — so the chase reads at a glance, even small.
     const f = state.farmer;
     if (f.gap < 20) {
       farmer.visible = true;
-      farmer.position.set(camX3 - 1.0, 0, turkeyZ + 5.0);
+      farmer.position.set(camX3 - 1.0, 0, turkeyZ + 3.5);
       farmer.rotation.z = f.mode === 'sprint' ? -0.08 : 0;
     } else {
       farmer.visible = false;
