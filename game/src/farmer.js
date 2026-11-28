@@ -9,6 +9,7 @@ import { FARMER, TAUNTS } from './config.js';
 export function makeFarmer() {
   return {
     gap: FARMER.startGap,
+    startGap: FARMER.startGap, // the mode's cap: smoke, feathers and trips never open it past this
     mode: 'chase', // chase | search | sprint | corner
     modeT: 0,
     bob: 0,
@@ -30,7 +31,7 @@ export function stepFarmer(f, dt, hidden, stage) {
   if (f.modeT > 0) f.modeT -= dt;
   else if (f.mode !== 'chase') f.mode = 'chase';
   if (hidden) {
-    f.gap = Math.min(FARMER.startGap, f.gap + FARMER.hideGain * dt);
+    f.gap = Math.min(f.startGap, f.gap + FARMER.hideGain * dt);
     f.mode = 'search';
     f.modeT = Math.max(f.modeT, FARMER.searchTime);
   } else if (f.mode === 'sprint') {

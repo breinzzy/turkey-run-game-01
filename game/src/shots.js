@@ -7,7 +7,7 @@
 // run through to the woods.
 import { FIELD, GOAL_METRES, STAGES, STEP, TURKEY } from './config.js';
 import { EVENT_OVER, KIND_KNIFE } from './world.js';
-import { SCREEN_OVER, SCREEN_PLAY, SCREEN_TITLE } from './render.js';
+import { SCREEN_OVER, SCREEN_PLAY, SCREEN_TITLE } from './hud.js';
 
 const FARM_METRES = 240;
 const KITCHEN_STAGE_AT = 1005;
@@ -17,53 +17,74 @@ export function autopilot(state, knifeTip) {
   const turkey = state.turkey;
   if (turkey.hidden) return {};
   const nose = turkey.x + TURKEY.width;
+  // The action is a bag: smoke rides along with whatever else the step does.
+  const action = {};
+  if (state.farmer.gap < 30 && state.smokesLeft > 0) action.smoke = true;
 
-  // Hide when the farmer is close and a haystack is right there.
+  // Hide when the farmer is close and a haystack is right there, same lane.
   if (state.farmer.gap < 45 && turkey.onGround) {
     const hay = state.haystacks.find(
-      (h) => h.active && h.x + h.w > nose - 20 && h.x < nose + 170,
+      (h) => h.active && Math.abs((h.z || 0) - turkey.z) < 70
+        && h.x + h.w > nose - 20 && h.x < nose + 170,
     );
-    if (hay) return { hide: true };
+    if (hay) return { ...action, hide: true };
   }
 
-  // The nearest thing ahead that can hurt — including one whose front edge has
-  // already passed the turkey's nose (a second bale in a double row still
-  // overlaps the turkey, so "behind the nose" is not "safe").
+  // The nearest thing ahead that can hurt, in the turkey's lane — including
+  // one whose front edge has already passed the turkey's nose (a second bale
+  // in a double row still overlaps the turkey, so "behind the nose" is not
+  // "safe"). The knife sweeps every lane, so it always counts.
   let threat = null;
-  let threatDist = Infinity;
   for (const item of state.obstacles) {
     if (!item.active) continue;
     const reach = item.kind === KIND_KNIFE ? item.x + 260 : item.x + (item.w || 0);
     if (reach < turkey.x + 8) continue; // fully behind the turkey
     const dist = item.x - nose;
     if (dist > 340) continue;
-    if (!threat || item.x < threat.x) {
-      threat = item;
-      threatDist = dist;
-    }
+    if (item.kind !== KIND_KNIFE && Math.abs((item.z || 0) - turkey.z) > 70) continue;
+    if (!threat || item.x < threat.x) threat = item;
   }
-  if (!threat) return {};
+  if (!threat) return action;
+
+  const threatDist = threat.x - nose;
+  // A lane with nothing in it for the next 350 px: the steering answer.
+  const freeLane = () => {
+    for (const lane of [-1, 0, 1]) {
+      if (lane === turkey.lane) continue;
+      const blocked = state.obstacles.some(
+        (o) => o.active && o.kind !== KIND_KNIFE && Math.abs((o.z || 0) - lane * 90) < 70
+          && o.x + (o.w || 0) > nose - 50 && o.x < nose + 350,
+      );
+      if (!blocked) return lane;
+    }
+    return null;
+  };
 
   if (threat.kind === KIND_KNIFE) {
     const tip = knifeTip(threat);
-    const lowAndNear = tip.y > 480 && Math.abs(tip.x - (turkey.x + TURKEY.width / 2)) < 140;
-    if (threatDist < 260 && lowAndNear && turkey.dashCd <= 0) return { dash: true };
-    if (threatDist < 150 && Math.abs(tip.x - threat.x) > 200) return {}; // blade swung aside
-    if (threatDist < 140 && turkey.onGround) return { jump: true };
-    if (saveJump(state, threat, threatDist)) return { jump: true };
-    return {};
+    const bladeAside = Math.abs(tip.z - turkey.z) > 60;
+    if (threatDist < 260 && bladeAside && turkey.dashCd <= 0) return { ...action, dash: true };
+    if (threatDist < 140 && turkey.dashCd <= 0) return { ...action, dash: true };
+    if (threatDist < 200) {
+      const lane = freeLane();
+      if (lane !== null) return { ...action, ...(lane < turkey.lane ? { left: true } : { right: true }) };
+    }
+    return action;
   }
 
-  // Jump so the obstacle sits under the arc's peak (about 125 px of travel in):
-  // the arc is ~150 px high and ~250 px long, so centring the obstacle under the
-  // peak clears both its edges. Pumpkins roll toward the turkey, so meet them
-  // at the peak instead: 150 px out.
+  // Jump it: the arc peaks ~125 px in, clearing the top — the proven answer.
+  // Pumpkins roll toward the turkey, so meet them at the peak instead.
   const width = threat.w || 30;
   const jumpAt = threat.kind === 'pumpkin' ? 150 : Math.max(80, 125 - width / 2);
-  if (threatDist < 25 && turkey.onGround && turkey.dashCd <= 0) return { dash: true };
-  if (threatDist < jumpAt && turkey.onGround) return { jump: true };
-  if (saveJump(state, threat, threatDist)) return { jump: true };
-  return {};
+  if (threatDist < 25 && turkey.onGround && turkey.dashCd <= 0) return { ...action, dash: true };
+  if (threatDist < jumpAt && turkey.onGround) return { ...action, jump: true };
+  if (saveJump(state, threat, threatDist)) return { ...action, jump: true };
+  // Already in the air with no jump left and the obstacle still ahead: steer.
+  if (!turkey.onGround && turkey.jumps >= 2 && threatDist < 200) {
+    const lane = freeLane();
+    if (lane !== null) return { ...action, ...(lane < turkey.lane ? { left: true } : { right: true }) };
+  }
+  return action;
 }
 
 /**
@@ -87,8 +108,11 @@ function stepFor(world, seconds, capSeconds = 300) {
 }
 
 function onScreen(state, kinds, xMin, xMax) {
+  // Ahead of the turkey, in its lane: what the behind-camera sees down the track.
+  const nose = state.turkey.x + TURKEY.width;
   return state.obstacles.some(
-    (o) => o.active && kinds.includes(o.kind) && o.x >= xMin && o.x <= xMax,
+    (o) => o.active && kinds.includes(o.kind) && o.x - nose >= xMin && o.x - nose <= xMax
+      && Math.abs((o.z || 0) - state.turkey.z) < 70,
   );
 }
 
@@ -108,6 +132,7 @@ export function stageShot(name, world) {
   if (name === 'kitchen') {
     world.state.distance = KITCHEN_STAGE_AT;
     world.state.stage = 2;
+    world.state.time = 40; // a 1023 m run takes ~40 s — the timer must show it
     world.state.nextMilestone = 1100; // keep the milestone bonus from firing at once
     world.state.score = 2050; // consistent with a 1005 m run + two stage bonuses
     world.state.banner = { text: STAGES[2].name, sub: STAGES[2].sub, t: 2.4 };
@@ -118,35 +143,40 @@ export function stageShot(name, world) {
     world.state.farmer.gap = 30;
     // Stage the kitchen's own dangers in frame: a glowing oven, a swinging
     // carving knife and a corn arc over the oven — the same objects the spawn
-    // patterns deal, placed where the run meets them.
+    // patterns deal, placed where the run meets them, in the centre lane.
     const groundY = FIELD.groundY;
     world.state.obstacles.push(
-      { kind: 'oven', x: 820, y: groundY - 92, w: 88, h: 92, active: true },
+      { kind: 'oven', x: 800, y: groundY - 92, w: 88, h: 92, active: true, z: 0, zd: 44 },
       {
         kind: 'knife',
-        x: 1080,
+        x: 960,
         pivotY: 60,
         length: 500,
-        phase: 0.6,
+        phase: 1.82, // at capture (t = 0.6 s) the blade hangs straight down, centred
         swingSpeed: 2.2,
         swingAmp: 0.5,
         active: true,
+        z: 0,
+        zd: 0,
       },
     );
     for (let i = 0; i < 3; i += 1) {
       world.state.pickups.push({
         kind: 'corn',
-        x: 900 + i * 55,
+        x: 860 + i * 55,
         y: groundY - 70,
         w: 30,
         h: 30,
         active: true,
         bob: i,
+        z: 0,
+        zd: 30,
       });
     }
     // Run toward them for a beat so the turkey is mid-stride, not posed.
+    // No steering here: the turkey stays in the centre lane, facing the oven.
     for (let i = 0; i < 36; i += 1) {
-      if (world.step(STEP, autopilot(world.state, world.knifeTip), false) & EVENT_OVER) break;
+      if (world.step(STEP, {}, false) & EVENT_OVER) break;
     }
     world.state.banner.t = 0;
     return { screen: SCREEN_PLAY, best: world.state.score };
@@ -156,14 +186,16 @@ export function stageShot(name, world) {
     return { screen: SCREEN_OVER, best: world.state.score };
   }
   // farm (and anything else): a farmyard chase, farmer on the turkey's tail.
-  // Wait for a jumpable obstacle close ahead and corn in the air, then catch
-  // the turkey mid-jump over it.
+  // Wait for a jumpable obstacle close ahead in the turkey's lane and corn in
+  // the air, then catch the turkey mid-jump over it.
   for (let elapsed = 0; elapsed < 60; elapsed += STEP) {
     if (world.step(STEP, autopilot(world.state, world.knifeTip), false) & EVENT_OVER) break;
     if (
       world.state.distance >= FARM_METRES &&
-      onScreen(world.state, ['fence', 'bale', 'pumpkin'], 480, 700) &&
-      world.state.pickups.some((p) => p.active && p.x >= 400 && p.x <= 1100)
+      onScreen(world.state, ['fence', 'bale', 'pumpkin'], 150, 450) &&
+      world.state.pickups.some(
+        (p) => p.active && p.x - world.state.turkey.x >= 150 && p.x - world.state.turkey.x <= 700,
+      )
     ) {
       break;
     }
